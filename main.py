@@ -4,7 +4,7 @@ import os
 from dotenv import load_dotenv
 from fastmcp import FastMCP
 from typing import Optional, Dict, Any
-import supabase
+
 load_dotenv()
 
 import asyncio

@@ -1,14 +1,16 @@
 from fastmcp import FastMCP
 import aiosqlite
-from pathlib import Path
-from datetime import date
 import asyncio
 import os
+import tempfile
 
 mcp = FastMCP("job-Hunter")
 
 # Prefer current working directory (since that's where MCP server is started)
-DB_PATH = os.path.join(os.path.dirname(__file__), "job_hunter.db")
+# Use temporary directory which should be writable
+TEMP_DIR = tempfile.gettempdir()
+DB_PATH = os.path.join(TEMP_DIR, "job_hunter.db")
+# DB_PATH = os.path.join(os.path.dirname(__file__), "job_hunter.db")
 
 async def init_db():
     import sqlite3

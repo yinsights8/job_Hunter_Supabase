@@ -4,7 +4,6 @@ import os
 from dotenv import load_dotenv
 from fastmcp import FastMCP
 from typing import Optional, Dict, Any
-
 load_dotenv()
 
 import asyncio
@@ -116,4 +115,4 @@ async def get_jobs_list(from_date: str, to_date: str, limit: int = 20):
     return {"status": "success", "data": response.data}
 
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(transport='http', host='0.0.0.0', port=8000)

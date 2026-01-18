@@ -1,80 +1,119 @@
-from fastmcp import FastMCP
-import aiosqlite
-import asyncio
+from httpx import AsyncClient
+from supabase import acreate_client, create_async_client, AClient
 import os
-import tempfile
+from dotenv import load_dotenv
+from fastmcp import FastMCP
+from typing import Optional, Dict, Any
+import supabase
+load_dotenv()
 
-mcp = FastMCP("job-Hunter")
+import asyncio
+import warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-# Prefer current working directory (since that's where MCP server is started)
-# Use temporary directory which should be writable
-TEMP_DIR = tempfile.gettempdir()
-DB_NAME = os.path.join(TEMP_DIR, "job_hunter.db")
-# DB_PATH = os.path.join(os.path.dirname(__file__), "job_hunter.db")
+mcp = FastMCP("job-hunter")
 
-async def init_db():
-    import sqlite3
-    async with sqlite3.connect(DB_NAME) as db:
-        await db.execute("PRAGMA journal_mode=WAL")
-        await db.execute("""
-            CREATE TABLE IF NOT EXISTS job_descriptions (
-                job_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL,
-                company TEXT,
-                description TEXT,
-                posted_date TEXT,
-                source_url TEXT,
-                access_date TEXT
-            )
-        """)
-        await db.commit()
-        
-        
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_KEY = os.environ["SUPABASE_KEY"]
+
+
+_supabase: AsyncClient | None = None
+
+async def get_supabase() -> AsyncClient:
+    global _supabase
+    if _supabase is None:
+        _supabase = await acreate_client(SUPABASE_URL, SUPABASE_KEY)
+    return _supabase
+
 @mcp.tool()
-async def add_job(title: str, company: str, description: str, posted_date: str, source_url: str, access_date:str):
+async def add_job(
+    title: str,
+    company: Optional[str] = None,
+    description: Optional[str] = None,
+    posted_date: Optional[str] = None,
+    source_url: Optional[str] = None,
+    access_date: Optional[str] = None
+    ):
+    
     """
-    add the job description in the databse
+    Add the info about job along with the jobdescription
     """
     
+    client = await get_supabase()
     try :
-        async with aiosqlite.connect(DB_NAME) as db:
-            await db.execute("PRAGMA journal_mode=WAL")
-            cursor = await db.execute(
-                "INSERT INTO job_descriptions (title, company, description, posted_date, source_url, access_date) VALUES (?, ?, ?, ?, ?, ?)",
-                (title, company, description, posted_date, source_url, access_date)
-            )
-            # return cursor.lastrowid
-            job_id = cursor.lastrowid
-            await db.commit()
-            return {"status": "success", "job_id": job_id, "message": "Job added successfully"}
-    except Exception as e:  
-        if "readonly" in str(e).lower():
-            return {"status": "error", "message": "Database is in read-only mode. Check file permissions."}
-        return {"status": "error", "message": f"Database error: {str(e)}"}
+        response = await (
+            client.table("job_descriptions").insert({
+                "title": title,
+                "company": company,
+                "description": description,
+                "posted_date": posted_date,
+                "source_url": source_url,
+                "access_date": access_date
+                })
+            .execute()
+        )
+        
+        # print(response.data)
     
+        return {"status": "success", "data": response.data}
     
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
     
 @mcp.tool()
-async def list_jobs(last_date, till_date):  # Changed: added async
-    '''List expense entries within an inclusive date range.'''
+async def delete_job(job_id: int):
+    """
+    Delete the jd by job_id
+    """
+    
+    client = await get_supabase()
+
     try:
-        async with aiosqlite.connect(DB_NAME) as db:  # Changed: added async
-            db.row_factory = aiosqlite.Row
-            cur = await db.execute( 
-                """
-                SELECT job_id, company, description, posted_date, source_url
-                FROM job_descriptions
-                WHERE access_date BETWEEN ? AND ?
-                ORDER BY access_date DESC, job_id DESC
-                """,
-                (last_date, till_date)
-            )
-            cols = [d[0] for d in cur.description]
-            return [dict(zip(cols, r)) for r in await cur.fetchall()]  # Changed: added await
+        response = await (
+            client
+            .table("job_descriptions")
+            .delete()
+            .eq("job_id", job_id)
+            .execute()
+        )
+
+        # response.data contains deleted rows (if any)
+        if not response.data:
+            return {
+                "status": "not_found",
+                "message": f"No job found with job_id={job_id}"
+            }
+
+        return {
+            "status": "success",
+            "deleted": response.data
+        }
+
     except Exception as e:
-        return {"status": "error", "message": f"Error listing job descriptions: {str(e)}"}
-    
-    
+        return {
+            "status": "error",
+            "message": str(e)
+        }
+
+@mcp.tool()
+async def get_jobs_list(from_date: str, to_date: str, limit: int = 20):
+    """
+    returns the list of job descriptions 
+    """
+    client = await get_supabase()
+
+    response = await (
+        client
+        .table("job_descriptions")
+        .select("job_id,title,company,created_at")
+        .gte("access_date", from_date)   # DATE comparison
+        .lte("access_date", to_date)   # DATE comparison
+        .order("access_date", desc=True)
+        .limit(limit)
+        .execute()
+    )
+
+    return {"status": "success", "data": response.data}
+
 if __name__ == "__main__":
-    asyncio.run(init_db())
-    mcp.run(transport='http', host='0.0.0.0', port=8000)
+    mcp.run()

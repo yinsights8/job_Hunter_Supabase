@@ -1,10 +1,9 @@
-from sqlite3 import Date
 from fastmcp import FastMCP
 import aiosqlite
 
 
 
-mcp = FastMCP("jobHunter")
+mcp = FastMCP("job-Hunter")
 
 
 DB_NAME = "job_hunter.db"
@@ -30,6 +29,10 @@ init_db()
         
 @mcp.tool()
 async def add_job(title: str, company: str, description: str, posted_date: str, source_url: str, access_date:str):
+    """
+    add the job description in the databse
+    """
+    
     try :
         async with aiosqlite.connect(DB_NAME) as db:
             cursor = await db.execute(
@@ -54,7 +57,7 @@ async def list_jobs(last_date, till_date):  # Changed: added async
         async with aiosqlite.connect(DB_NAME) as db:  # Changed: added async
             # await db.execute("PRAGMA foreign_keys = ON;")
             
-            cur = await db.execute(  # Changed: added await
+            cur = await db.execute( 
                 """
                 SELECT job_id, company, description, posted_date, source_url
                 FROM job_descriptions
@@ -70,4 +73,4 @@ async def list_jobs(last_date, till_date):  # Changed: added async
     
     
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(transport='http', host='0.0.0.0', port=8000)

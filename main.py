@@ -10,8 +10,8 @@ mcp = FastMCP("job-Hunter")
 # Prefer current working directory (since that's where MCP server is started)
 DATA_DIR = Path(os.getcwd()) / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-
-DB_NAME = DATA_DIR / "job_hunter.db"
+DB_NAME = os.path.join(DATA_DIR, "job_hunter.db")
+os.access(str(DB_NAME.parent), os.W_OK)
 
 async def init_db():
     import sqlite3

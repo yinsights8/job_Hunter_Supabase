@@ -1,0 +1,73 @@
+from sqlite3 import Date
+from fastmcp import FastMCP
+import aiosqlite
+
+
+
+mcp = FastMCP("jobHunter")
+
+
+DB_NAME = "job_hunter.db"
+
+def init_db():
+    import sqlite3
+    with sqlite3.connect(DB_NAME) as db:
+        db.execute("PRAGMA foreign_keys = ON;")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS job_descriptions (
+                job_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                company TEXT,
+                description TEXT,
+                posted_date TEXT,
+                source_url TEXT,
+                access_date TEXT
+            )
+        """)
+        
+        
+init_db()
+        
+@mcp.tool()
+async def add_job(title: str, company: str, description: str, posted_date: str, source_url: str, access_date:str):
+    try :
+        async with aiosqlite.connect(DB_NAME) as db:
+            cursor = await db.execute(
+                "INSERT INTO job_descriptions (title, company, description, posted_date, source_url, access_date) VALUES (?, ?, ?, ?, ?, ?)",
+                (title, company, description, posted_date, source_url, access_date)
+            )
+            # return cursor.lastrowid
+            job_id = cursor.lastrowid
+            await db.commit()
+            return {"status": "success", "job_id": job_id, "message": "Job added successfully"}
+    except Exception as e:  
+        if "readonly" in str(e).lower():
+            return {"status": "error", "message": "Database is in read-only mode. Check file permissions."}
+        return {"status": "error", "message": f"Database error: {str(e)}"}
+    
+    
+    
+@mcp.tool()
+async def list_jobs(last_date, till_date):  # Changed: added async
+    '''List expense entries within an inclusive date range.'''
+    try:
+        async with aiosqlite.connect(DB_NAME) as db:  # Changed: added async
+            # await db.execute("PRAGMA foreign_keys = ON;")
+            
+            cur = await db.execute(  # Changed: added await
+                """
+                SELECT job_id, company, description, posted_date, source_url
+                FROM job_descriptions
+                WHERE access_date BETWEEN ? AND ?
+                ORDER BY access_date DESC, job_id DESC
+                """,
+                (last_date, till_date)
+            )
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, r)) for r in await cur.fetchall()]  # Changed: added await
+    except Exception as e:
+        return {"status": "error", "message": f"Error listing job descriptions: {str(e)}"}
+    
+    
+if __name__ == "__main__":
+    mcp.run()

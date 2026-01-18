@@ -3,14 +3,13 @@ import aiosqlite
 from pathlib import Path
 from datetime import date
 import asyncio
+import os
 
 mcp = FastMCP("job-Hunter")
 
-# Always store DB in a known writable directory
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+# Prefer current working directory (since that's where MCP server is started)
+DATA_DIR = Path(os.getcwd()) / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-
 
 DB_NAME = DATA_DIR / "job_hunter.db"
 

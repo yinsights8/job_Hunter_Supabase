@@ -11,7 +11,7 @@ DB_NAME = "job_hunter.db"
 def init_db():
     import sqlite3
     with sqlite3.connect(DB_NAME) as db:
-        db.execute("PRAGMA foreign_keys = ON;")
+        db.execute("PRAGMA journal_mode=WAL")
         db.execute("""
             CREATE TABLE IF NOT EXISTS job_descriptions (
                 job_id INTEGER PRIMARY KEY AUTOINCREMENT,

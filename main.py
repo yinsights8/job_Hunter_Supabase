@@ -9,7 +9,7 @@ mcp = FastMCP("job-Hunter")
 # Prefer current working directory (since that's where MCP server is started)
 # Use temporary directory which should be writable
 TEMP_DIR = tempfile.gettempdir()
-DB_PATH = os.path.join(TEMP_DIR, "job_hunter.db")
+DB_NAME = os.path.join(TEMP_DIR, "job_hunter.db")
 # DB_PATH = os.path.join(os.path.dirname(__file__), "job_hunter.db")
 
 async def init_db():

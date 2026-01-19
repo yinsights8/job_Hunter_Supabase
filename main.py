@@ -4,13 +4,12 @@ import os
 from dotenv import load_dotenv
 from fastmcp import FastMCP
 from typing import Optional, Dict, Any
-load_dotenv()
-
-import asyncio
 import warnings
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-mcp = FastMCP("job-hunter")
+load_dotenv()
+
+mcp = FastMCP("JobHunter")
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_KEY = os.environ["SUPABASE_KEY"]
@@ -51,13 +50,18 @@ async def add_job(
                 })
             .execute()
         )
-        
-        # print(response.data)
     
-        return {"status": "success", "data": response.data}
+        return {
+            "status": "success", 
+            "data": response.data
+            }
     
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        return {
+            "status": "error", 
+            "message": str(e)
+            }
+    
     
 @mcp.tool()
 async def delete_job(job_id: int):
